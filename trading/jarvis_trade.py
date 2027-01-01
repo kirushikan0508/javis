@@ -51,6 +51,8 @@ def number(v, name, required=True):
 
 def tool(name, *args):
     """Run one of the trading tools in this folder and show what it says."""
+    if not os.path.exists(os.path.join(TOOLS, name + ".py")):
+        fail("this command needs trading/tools/%s.py, which is not part of this repo" % name)
     env = dict(os.environ, PYTHONUTF8="1")
     r = subprocess.run([sys.executable, "-I", "-X", "utf8", os.path.join(TOOLS, name + ".py"), *args],
                        cwd=BASE, env=env, capture_output=True, text=True, encoding="utf-8", timeout=240)
@@ -262,6 +264,7 @@ def listing(raw):
         us = [i for i in ids if i in ("NASDAQ:" + tvs, "NYSE:" + tvs, "AMEX:" + tvs)]
         if not us: fail("no US listing found for %s. Use the full name, e.g. one of: %s" % (sym, ", ".join(ids[:5]) or "EXCHANGE:TICKER"))
         known[sym] = us[0]
+        os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as fh: json.dump(known, fh, indent=1)
     return known[sym]
 
@@ -307,6 +310,7 @@ def tradingview(a):
     code = PINE.replace("@SYM@", sym).replace("@DAY@", datetime.now().strftime("%Y-%m-%d"))
     for k, v in zip(("@ENTRY@", "@STOP@", "@TARGET@"), vals):
         code = code.replace(k, "%.5f" % v if v else "0.0")
+    os.makedirs(os.path.join(BASE, "pine"), exist_ok=True)
     path = os.path.join(BASE, "pine", re.sub(r"[^A-Z0-9]", "_", sym) + ".pine")
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(code)
