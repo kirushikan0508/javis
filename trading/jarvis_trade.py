@@ -126,6 +126,25 @@ def levels(rows, price, a):
     return [x for x in lv if x[0] < price][-3:][::-1], [x for x in lv if x[0] > price][:3]
 
 
+def latest(sym, meta):
+    """The newest quote with its time and age, because a daily bar can be hours or days old."""
+    now = time.time()
+    def line(label, value, ts):
+        old = max(now - ts, 0) / 60
+        age = "%d min ago" % old if old < 120 else "%.0f hours ago" % (old / 60) if old < 2880 else "%.0f days ago" % (old / 1440)
+        out("  %-12s %s  at %s your time (%s)" % (label, fmt(value), datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M"), age))
+    if meta.get("regularMarketPrice") and meta.get("regularMarketTime"):
+        line("Latest trade", meta["regularMarketPrice"], meta["regularMarketTime"])
+    if sym != "GC=F": return
+    out("               this is the %s futures contract, which differs from spot gold (XAU/USD)" % (meta.get("shortName") or "gold"))
+    try:
+        req = urllib.request.Request("https://api.gold-api.com/price/XAU", headers={"User-Agent": "Mozilla/5.0"})
+        d = json.load(urllib.request.urlopen(req, timeout=10))
+        line("Spot gold", float(d["price"]), datetime.fromisoformat(d["updatedAt"].replace("Z", "+00:00")).timestamp())
+    except (OSError, KeyError, TypeError, ValueError):
+        out("  Spot gold    not available right now")
+
+
 def analyze(a):
     sym = symbol(a[0] if a else "")
     meta, rows = bars(sym)
@@ -133,7 +152,8 @@ def analyze(a):
     price, at = c[-1], atr(rows)
     day = datetime.fromtimestamp(rows[-1][0] + meta.get("gmtoffset", 0), timezone.utc).strftime("%Y-%m-%d")
     out("%s daily analysis, last bar %s (%s)" % (sym, day, meta.get("currency", "?")))
-    out("  Price        %s  (%+.2f%% on the day, %+.1f%% over 20 bars)" % (fmt(price), (price / c[-2] - 1) * 100, (price / c[-21] - 1) * 100))
+    latest(sym, meta)
+    out("  Daily close  %s  (%+.2f%% on the day, %+.1f%% over 20 bars)" % (fmt(price), (price / c[-2] - 1) * 100, (price / c[-21] - 1) * 100))
     ma = {n: sum(c[-n:]) / n for n in (20, 50, 200) if len(c) >= n}
     for n, v in ma.items():
         out("  %-12s %s  price is %s" % ("%d-day avg" % n, fmt(v), "above" if price > v else "below"))
@@ -151,6 +171,7 @@ def analyze(a):
     sup, res = levels(rows, price, at)
     out("  Resistance   " + (", ".join("%s (%d touch%s)" % (fmt(p), n, "" if n == 1 else "es") for p, n in res) or "none found above in 120 bars"))
     out("  Support      " + (", ".join("%s (%d touch%s)" % (fmt(p), n, "" if n == 1 else "es") for p, n in sup) or "none found below in 120 bars"))
+    out("The averages, RSI and levels use the daily close, not the latest trade.")
     out("These describe past prices. They do not say where the price goes next.")
     out(NOTE)
 
