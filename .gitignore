@@ -1,0 +1,17 @@
+# Other people's code and large downloads
+/OpenJarvis/
+/.tools/
+
+# Private trade plans, limits and generated charts
+/trading/trader/
+/trading/pine/
+
+# Copied from a separate skill pack; license not checked
+/trading/tools/
+
+# Secrets and clutter
+.env
+*.key
+*.bin
+*.log
+__pycache__/
